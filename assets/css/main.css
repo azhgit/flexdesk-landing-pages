@@ -1,0 +1,377 @@
+/*
+ * FlexDesk theme: the transit-diagram world. Tokens, rules and port mechanics: DESIGN.md.
+ */
+
+@font-face { font-family: "Barlow Condensed"; src: url("../fonts/barlow-condensed-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("../fonts/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("../fonts/barlow-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("../fonts/barlow-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  /* Enamel and porcelain */
+  --midnight: #0b1230;        /* hero enamel */
+  --midnight-2: #131c47;      /* raised enamel: the ticket */
+  --deep: #060a1f;            /* demo notice, footer */
+  --porcelain: #ffffff;       /* ground below the hero */
+  --tile: #f3f4f8;            /* alternate section */
+  --rule: #dde0ea;            /* 1px rules on porcelain */
+  --street: #18214d;          /* ghost streets under the map */
+  /* Line inks: one ink, one meaning (mode of transport, not agency) */
+  --amber: #ffc20e;           /* rail (subway / SkyTrain) */
+  --scarlet: #e21d2d;         /* street transit, and the action */
+  --scarlet-hi: #f03442;
+  --cobalt: #1e5bff;          /* parking */
+  --green: #22b14c;           /* bike */
+  /* Ink */
+  --on-enamel: #ffffff;
+  --on-enamel-soft: #aeb6d8;  /* 9.17:1 on midnight */
+  --outline: #6f7ab0;         /* 4.45:1 on midnight, 3.96:1 on the ticket (non-text: 3:1) */
+  --ink: #0b1230;
+  --ink-soft: #4b5272;        /* 7.64:1 on porcelain */
+
+  --sign: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --text: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gutter: 16px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--outline) var(--midnight); }
+body { margin: 0; background: var(--porcelain); color: var(--ink); font: 400 17px/1.5 var(--text); }
+::selection { background: var(--scarlet); color: #fff; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Honeypot: display:none, not off-screen. Chrome autofill fills off-screen fields (it put the
+   visitor's name in it, so real leads were dropped as bots) but skips fields that are not rendered. */
+.hp { display: none; }
+
+/* ---------- Pages that are not landing pages (the demo guide) ---------- */
+body:not(.lp) main { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+body:not(.lp) h1 { font: 700 clamp(2.2rem, 1.6rem + 2.4vw, 3.6rem)/1 var(--sign); text-transform: uppercase; letter-spacing: 0.01em; }
+body:not(.lp) h2 { font: 700 26px/1.1 var(--sign); text-transform: uppercase; letter-spacing: 0.02em; margin-top: 40px; }
+body:not(.lp) code { background: var(--tile); padding: 1px 6px; border-radius: 4px; }
+
+/* ---------- Demo notice (inc/demo.php) + header (enamel) ---------- */
+.demo-notice {
+  background: var(--deep); color: var(--on-enamel-soft);
+  font: 500 13px/1.4 var(--text); text-align: center; padding: 8px 16px;
+}
+.lp-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  background: var(--midnight); color: var(--on-enamel);
+  padding: 14px var(--gutter); border-bottom: 1px solid #1d2754;
+}
+.lp-logo { display: flex; align-items: center; gap: 10px; font: 700 23px/1 var(--sign); letter-spacing: 0.02em; text-transform: uppercase; }
+.lp-logo svg { width: 28px; height: 28px; flex: none; }
+.lp-header__place { display: none; margin: 0; color: var(--on-enamel-soft); font: 500 15px/1.3 var(--sign); letter-spacing: 0.08em; text-transform: uppercase; }
+.lp-phone {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 14px; border: 1.5px solid var(--outline); border-radius: 6px;
+  font: 700 18px/1 var(--sign); letter-spacing: 0.05em; text-decoration: none;
+  font-variant-numeric: tabular-nums; transition: border-color 300ms var(--ease-out);
+}
+.lp-phone:hover { border-color: #fff; }
+.lp-phone svg { width: 17px; height: 17px; }
+
+/* ---------- Hero: the interchange (enamel) ---------- */
+.lp-hero {
+  position: relative; overflow: hidden;
+  background: var(--midnight); color: var(--on-enamel);
+  padding: 28px var(--gutter) 22px;
+  display: grid; gap: 18px;
+}
+.hero-head h1 {
+  margin: 0;
+  font: 700 clamp(2.45rem, 1.5rem + 4vw, 5.2rem)/0.95 var(--sign);
+  letter-spacing: 0.005em; text-transform: uppercase; text-wrap: balance;
+}
+.hero-sub { margin: 14px 0 0; color: var(--on-enamel-soft); font-size: 16px; max-width: 44ch; }
+
+/* Map (template-parts/transit-map.php) */
+.hero-map { display: block; width: 100%; height: 232px; overflow: hidden; margin: 2px 0 0; }
+.hero-map text { font-family: var(--sign); fill: #fff; }
+.map-station { font-size: 17px; font-weight: 700; letter-spacing: 0.08em; }
+.map-note { font-size: 14px; font-weight: 500; letter-spacing: 0.08em; fill: var(--on-enamel-soft) !important; }
+.map-big { font-size: 22px; font-weight: 700; letter-spacing: 0.06em; }
+.map-glyph-text { font-size: 20px; font-weight: 700; }
+@media (max-width: 1199px) {   /* below the wide composition the map renders at ~0.6 scale: label units grow so text stays 12px+ */
+  .map-station { font-size: 25px; }
+  .map-note { font-size: 21px; }
+  .map-big { font-size: 31px; }
+}
+.map-streets path { stroke: var(--street); stroke-width: 3; fill: none; }
+.map-line { fill: none; stroke-width: 12; }
+.map-line--rail { stroke: var(--amber); }
+.map-line--surface { stroke: var(--scarlet); }
+.map-line--parking { stroke: var(--cobalt); }
+.map-line--bike { stroke: var(--green); }
+.map-ticks { stroke: #fff; stroke-width: 3; }
+.map-ticks--rail { stroke: var(--amber); stroke-width: 4; opacity: 0.9; }
+.map-station-tick { stroke: #fff; stroke-width: 5; }
+.map-walk { stroke: #fff; stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; fill: none; }
+.map-terminal { fill: #fff; }
+.map-spur-end--parking { fill: var(--cobalt); }
+.map-spur-end--bike { fill: var(--green); }
+.map-glyph { stroke: #fff; stroke-width: 2; fill: none; }
+.map-interchange { fill: var(--midnight); stroke: #fff; stroke-width: 8; }
+
+/* Signature: the lines draw into the interchange once. Default state is drawn (no motion = full map). */
+@media (prefers-reduced-motion: no-preference) {
+  .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1100ms var(--ease-out) forwards; }
+  .draw--2 { animation-delay: 180ms; }
+  .draw--3 { animation-delay: 420ms; }
+  .fade-in { opacity: 0; animation: fade 600ms var(--ease-out) 650ms forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes fade { to { opacity: 1; } }
+}
+
+.hero-fares { list-style: none; margin: 0; padding: 0; border-top: 1px solid #2a3466; display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+.hero-fares li > span, .hero-fares a {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px;
+  padding: 12px 0; text-decoration: none;
+}
+.hero-fares li { border-bottom: 1px solid #2a3466; }
+.hero-fares .k { font: 500 15px/1.2 var(--sign); letter-spacing: 0.09em; text-transform: uppercase; color: var(--on-enamel-soft); }
+.hero-fares .v { font: 700 28px/1 var(--sign); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.hero-fares .v small { font-size: 0.6em; font-weight: 500; margin-left: 2px; color: var(--on-enamel-soft); }
+.hero-fares a .v { display: inline-flex; align-items: center; gap: 8px; color: #fff; }
+.hero-fares a .v svg { width: 20px; height: 20px; color: var(--scarlet); }
+.hero-fares a:hover .k { color: #fff; }
+
+/* ---------- Tour: the ticket, at the end of the scarlet line ---------- */
+.lp-tour { background: var(--midnight); padding: 0 var(--gutter) 28px; }
+.ticket {
+  position: relative;
+  background: var(--midnight-2); color: var(--on-enamel);
+  border: 1.5px solid var(--outline); border-radius: 10px;
+  padding: 22px 20px 20px;
+  transition: border-color 400ms var(--ease-out);
+  scroll-margin-top: 16px;   /* tracking.js scrolls the ticket into view after step 1: leave a gap above the title */
+}
+.ticket:focus-within { border-color: #fff; }
+.ticket__terminus { display: none; }   /* shown only where the hero's scarlet line reaches the ticket (wide) */
+.ticket h2 { margin: 0; font: 700 clamp(2rem, 1.5rem + 1.6vw, 2.7rem)/0.95 var(--sign); text-transform: uppercase; letter-spacing: 0.01em; }
+.ticket__lede { margin: 8px 0 16px; color: var(--on-enamel-soft); font-size: 16px; }
+.tour-form { display: grid; gap: 12px; }
+.tour-form label {
+  display: grid; gap: 6px;
+  font: 500 14px/1.2 var(--sign); letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-enamel-soft);
+}
+.tour-form input, .tour-form select {
+  width: 100%; appearance: none;
+  font: 400 16px/1.3 var(--text); color: #fff; /* 16px: no iOS zoom */
+  background: transparent; border: 1.5px solid var(--outline); border-radius: 6px;
+  padding: 11px 13px; caret-color: var(--amber);
+  transition: border-color 300ms var(--ease-out);
+}
+.tour-form input:hover, .tour-form select:hover { border-color: #aeb6d8; }
+.tour-form input:focus-visible, .tour-form select:focus-visible { border-color: #fff; outline: 2px solid var(--amber); outline-offset: 2px; }
+/* Errors use no line ink: a white 2px border and a message that names the fix. */
+.tour-form input:user-invalid { border-color: #fff; border-width: 2px; }
+.field-error { display: none; align-items: center; gap: 6px; font: 400 14px/1.3 var(--text); letter-spacing: 0; text-transform: none; color: #fff; }
+.field-error svg { width: 16px; height: 16px; flex: none; }
+.tour-form input:user-invalid + .field-error { display: flex; }
+.tour-form select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='1.75'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 18px; padding-right: 40px;
+}
+.tour-form select option { color: var(--ink); }
+.tour-form button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; margin-top: 4px; padding: 15px 16px;
+  border: 0; border-radius: 6px; background: var(--scarlet); color: #fff;
+  font: 700 21px/1 var(--sign); letter-spacing: 0.07em; text-transform: uppercase; cursor: pointer;
+  transition: background-color 300ms var(--ease-out);
+}
+.tour-form button:hover { background: var(--scarlet-hi); }
+.tour-form button:disabled { background: #7a2a33; color: #e6c9cc; cursor: wait; }
+.tour-form button svg { width: 22px; height: 22px; }
+.tour-form__status { margin: 0; min-height: 1.5em; font-size: 15px; color: #fff; }
+/* Form first, then schedule (tracking.js openSchedule). [hidden] must win over display:grid. */
+.tour-form[hidden], .tour-schedule[hidden] { display: none; }
+.tour-schedule__status { margin: 0 0 16px; font-size: 16px; color: #fff; }
+.tour-schedule__widget { min-width: 320px; height: 700px; border-radius: 6px; overflow: hidden; }
+.tour-schedule__fallback { margin: 12px 0 0; font-size: 14px; color: var(--on-enamel-soft); }
+.tour-schedule__fallback a { color: #fff; text-underline-offset: 3px; }
+
+/* ---------- Porcelain sections ---------- */
+.sect { padding: 44px var(--gutter); }
+.sect--tile { background: var(--tile); }
+.sect h2 { margin: 0 0 18px; font: 700 clamp(2.1rem, 1.6rem + 2vw, 3.4rem)/0.95 var(--sign); text-transform: uppercase; letter-spacing: 0.01em; }
+.sect-aside { margin: 0 0 18px; color: var(--ink-soft); max-width: 34ch; }
+
+/* Plans as a fare board */
+.fares { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+.fare {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: baseline;
+  padding: 16px 0; border-bottom: 1px solid var(--rule);
+}
+.fare h3 { margin: 0; font: 700 24px/1.1 var(--sign); text-transform: uppercase; letter-spacing: 0.03em; }
+.plan__price { margin: 0; font: 700 32px/1 var(--sign); font-variant-numeric: tabular-nums; text-align: right; letter-spacing: 0.01em; }
+.plan__price small { font-size: 0.55em; font-weight: 500; color: var(--ink-soft); margin-left: 2px; }
+.plan__price .from { margin: 0 4px 0 0; }
+.plan__note { grid-column: 1 / -1; margin: 0; color: var(--ink-soft); }
+.fares-terms { margin: 18px 0 0; color: var(--ink-soft); }
+
+/* Questions */
+.lp-faq details { border-bottom: 1px solid var(--rule); }
+.lp-faq details:first-of-type { border-top: 2px solid var(--ink); }
+.lp-faq summary {
+  list-style: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 18px 0; font: 700 22px/1.15 var(--sign); letter-spacing: 0.02em;
+}
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq summary svg { width: 22px; height: 22px; flex: none; transition: transform 400ms var(--ease-out); }
+.lp-faq details[open] summary svg { transform: rotate(45deg); }
+.lp-faq summary:hover { color: #26306a; }
+.lp-faq details p { margin: -4px 0 20px; color: var(--ink-soft); max-width: 62ch; }
+
+/* Getting here: a departures board */
+.here-photo { margin: 0 0 20px; }
+.here-photo img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; }
+.here-photo figcaption { margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
+.board { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+.board li { display: grid; grid-template-columns: 34px 1fr auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.bullet {
+  width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  font: 700 17px/1 var(--sign); color: #fff;
+}
+.bullet--rail { background: var(--amber); color: var(--ink); }
+.bullet--surface { background: var(--scarlet); font-size: 12px; letter-spacing: 0.02em; }
+.bullet--parking { background: var(--cobalt); }
+.bullet--bike { background: var(--green); color: var(--ink); }
+.bullet--outline { background: transparent; border: 2px solid var(--ink); color: var(--ink); }
+.bullet svg { width: 16px; height: 16px; }
+.board .what { font-weight: 500; }
+.board .what small { display: block; font-weight: 400; color: var(--ink-soft); font-size: 15px; }
+.board .when { font: 700 20px/1.1 var(--sign); letter-spacing: 0.04em; text-transform: uppercase; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Closing band: the line's last stop */
+.last-stop { background: var(--midnight); color: #fff; padding: 36px var(--gutter); }
+.last-stop__inner { display: grid; gap: 18px; }
+.last-stop p { margin: 0; font: 700 clamp(1.9rem, 1.4rem + 2vw, 3rem)/1 var(--sign); text-transform: uppercase; letter-spacing: 0.01em; }
+.last-stop .line-end { position: relative; display: block; height: 6px; margin-right: 10px; background: var(--scarlet); }
+.last-stop .line-end::after { content: ""; position: absolute; right: -10px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%); border-radius: 50%; background: var(--midnight); border: 3px solid #fff; }
+.btn-ride {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 14px;
+  justify-self: start;
+  background: var(--scarlet); color: #fff; text-decoration: none; border-radius: 6px;
+  padding: 15px 20px; font: 700 21px/1 var(--sign); letter-spacing: 0.07em; text-transform: uppercase;
+  transition: background-color 300ms var(--ease-out);
+}
+.btn-ride:hover { background: var(--scarlet-hi); }
+.btn-ride svg { width: 22px; height: 22px; }
+/* Promo banner (template-parts/sections/promo-banner.php): the action ink (scarlet), above the hero */
+.promo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; background: var(--scarlet); color: #fff; padding: 10px var(--gutter); }
+.promo-banner__text { margin: 0; font: 700 18px/22px var(--sign); letter-spacing: 0.04em; text-transform: uppercase; }
+.promo-banner__link { color: #fff; font: 700 16px/1 var(--sign); letter-spacing: 0.07em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; }
+.promo-banner__link:hover { text-decoration-thickness: 2px; }
+.foot { background: var(--deep); color: var(--on-enamel-soft); font-size: 14px; padding: 16px var(--gutter); }
+.foot p { margin: 0; }
+.consent-reopen { margin-left: 8px; padding: 0; border: 0; background: none; color: #fff; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ---------- Cookie consent (inc/consent.php): a bar, not a modal; Accept and Reject equal ---------- */
+.consent {
+  position: fixed; z-index: 50; left: 12px; right: 12px; bottom: 12px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  display: grid; gap: 12px;
+  background: var(--midnight-2); color: var(--on-enamel);
+  border: 1.5px solid var(--outline); border-radius: 10px;
+}
+.consent[hidden] { display: none; }
+.consent h2 { margin: 0 0 4px; font: 700 18px/1.1 var(--sign); letter-spacing: 0.06em; text-transform: uppercase; }
+.consent p { margin: 0; font-size: 15px; color: var(--on-enamel-soft); }
+.consent__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* No scarlet: scarlet means "book a tour". Both choices look the same. */
+.consent__actions button {
+  padding: 12px 16px; border: 1.5px solid #fff; border-radius: 6px;
+  background: transparent; color: #fff; cursor: pointer;
+  font: 700 17px/1 var(--sign); letter-spacing: 0.08em; text-transform: uppercase;
+  transition: background-color 300ms var(--ease-out), color 300ms var(--ease-out);
+}
+.consent__actions button:hover { background: #fff; color: var(--ink); }
+@media (min-width: 680px) {
+  /* Bottom-left: on wide screens the ticket (tour form) docks on the right of the hero. */
+  .consent { right: auto; left: 24px; bottom: 24px; max-width: 520px; grid-template-columns: 1fr auto; align-items: end; }
+  .consent__actions { grid-template-columns: auto auto; }
+}
+
+/* ---------- Tablet ---------- */
+@media (min-width: 680px) {
+  :root { --gutter: 32px; }
+  .lp-header__place { display: block; }
+  .hero-fares { column-gap: 32px; }
+  .hero-map { height: 320px; }
+}
+
+/* ---------- Desktop: one 12-column system on landing pages ---------- */
+@media (min-width: 1024px) {
+  :root { --gutter: clamp(32px, 4vw, 64px); --col-gap: 24px; }
+  .lp-header { padding-block: 16px; }
+  .lp-main {
+    display: grid;
+    grid-template-columns: [full-start] minmax(var(--gutter), 1fr) [content-start] repeat(12, minmax(0, 92px)) [content-end] minmax(var(--gutter), 1fr) [full-end];
+    column-gap: var(--col-gap);
+  }
+  /* (0,1,1): the hero and tour rules below repeat ".lp-main >" so they still win. */
+  .lp-main > section { grid-column: full; display: grid; grid-template-columns: subgrid; padding-inline: 0; }
+  .lp-main > .promo-banner { grid-column: full; }  /* an <aside>, not a <section>: without this it lands in column 1 */
+  .sect { padding-block: 88px; }
+  .sect-head { grid-column: 2 / 6; }
+  .lp-pricing .fares-wrap { grid-column: 6 / 14; }
+  .lp-faq .faq-list { grid-column: 6 / 14; }
+  .lp-here .here-photo { grid-column: 6 / 10; margin: 0; align-self: start; }
+  .lp-here .board { grid-column: 10 / 14; align-self: start; }
+  .last-stop { padding-block: 56px; }
+  .last-stop__inner { grid-column: 2 / 14; grid-template-columns: 1fr auto; align-items: center; column-gap: 40px; }
+  .last-stop .line-end { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) and (max-width: 1199px) {
+  /* Too narrow for the three-part hero: stack it like the tablet layout. */
+  .lp-main > .lp-hero { grid-template-columns: 1fr; grid-template-rows: none; padding-inline: var(--gutter); padding-block: 48px 28px; }
+  .lp-main > .lp-tour { display: block; padding: 0 var(--gutter) 48px; }
+  .lp-tour .ticket { max-width: 640px; }
+}
+
+/* ---------- Wide: headline | map | ticket on the shared columns ---------- */
+@media (min-width: 1200px) {
+  /* .lp-main is the size container, so children compute the map's width with the grid's own
+     math: col = min(92px, (100cqw - 2 gutters - 13 gaps) / 12); map = 4 cols + 3 gaps. */
+  .lp-main { container-type: inline-size; }
+  .lp-hero, .lp-tour { --col: min(92px, (100cqw - 2 * var(--gutter) - 13 * var(--col-gap)) / 12); --map-w: calc(4 * var(--col) + 3 * var(--col-gap)); --hero-pad: clamp(32px, 5vh, 64px); }
+  /* Promo banner present: it takes row 1, the hero and the ticket shift down one row together, so the
+     ticket's margin-top formula (measured from the hero's top) still holds. */
+  .lp-main > .promo-banner { grid-row: 1; }
+  .lp-main:has(> .promo-banner) > .lp-hero { grid-row: 2; }
+  .lp-main:has(> .promo-banner) > .lp-tour:not(.lp-tour--calendly) { grid-row: 2 / 6; }
+  .lp-hero { grid-row: 1; padding-block: var(--hero-pad) clamp(32px, 5vh, 56px); min-height: calc(100svh - 120px); grid-template-rows: 1fr auto auto 1fr; row-gap: 0; }
+  /* Headline and fares read as one band, centred on the hero. */
+  .hero-head { grid-column: 2 / 7; grid-row: 2; align-self: end; position: relative; z-index: 1; }
+  .hero-head h1 { font-size: clamp(3.4rem, 1rem + 3.4vw, 5rem); }
+  .hero-sub { font-size: 18px; }
+  .hero-fares { grid-column: 2 / 7; grid-row: 3; align-self: start; margin-top: 40px; position: relative; z-index: 1; }
+  /* Width-driven scale (s = map-w / 400): the interchange sits at (180 - 20) * s = 0.4 * map-w below the map's top. */
+  .hero-map { grid-column: 7 / 11; grid-row: 1 / 5; width: 100%; height: 100%; margin: 0; overflow: visible; align-self: stretch; }
+  .lp-main > .lp-tour { grid-row: 1 / 5; grid-column: 11 / 14; align-self: start; z-index: 1; background: transparent; padding: 0; display: block;
+             margin-top: calc(var(--hero-pad) + var(--map-w) * 0.4 - 22px); }  /* 22px = terminus centre inside the ticket, measured */
+  .ticket { padding: 48px 26px 20px; }
+  .ticket h2 { font-size: clamp(1.9rem, 1rem + 1.2vw, 2.3rem); }
+  .ticket__terminus { display: block; position: absolute; left: -1.5px; top: 16.5px; width: 46px; height: 14px; overflow: visible; }
+  /* After the form, Calendly needs ~320px and 700px of height: the section leaves the hero and
+     takes its own row (tracking.js adds the class after a successful submit). */
+  .lp-main > .lp-tour--calendly { grid-row: auto; grid-column: full; margin-top: 0; background: var(--midnight); padding: 0 0 56px; display: grid; grid-template-columns: subgrid; }
+  .lp-tour--calendly .ticket { grid-column: 7 / 14; }
+  .lp-tour--calendly .ticket__terminus { display: none; }
+  .lp-tour--calendly .ticket__lede { display: none; }   /* step 1's note ("Step 1 of 2: …") is stale once the calendar is open */
+}
+@media (min-width: 1200px) and (max-height: 820px) {
+  /* Short laptop screens (1366x768, 1280x800): keep the Request a tour button above the fold. */
+  .lp-hero, .lp-tour { --hero-pad: 16px; }
+  .ticket { padding-top: 40px; }
+  .ticket__terminus { top: 12.5px; }
+  .lp-main > .lp-tour { margin-top: calc(var(--hero-pad) + var(--map-w) * 0.4 - 18px); }
+}

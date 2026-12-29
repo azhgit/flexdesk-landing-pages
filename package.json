@@ -1,0 +1,16 @@
+{
+  "name": "flexdesk-theme",
+  "private": true,
+  "description": "FlexDesk theme QA tooling (Playwright conversion checks).",
+  "scripts": {
+    "qa": "playwright test --project=chromium --project=logic",
+    "qa:monitor": "BLOCK_VENDOR_TAGS=1 playwright test --project=chromium",
+    "qa:visual": "qa/visual.sh",
+    "qa:visual:update": "qa/visual.sh --update-snapshots",
+    "qa:perf": "lhci autorun --config=lighthouserc.cjs"
+  },
+  "devDependencies": {
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.1"
+  }
+}

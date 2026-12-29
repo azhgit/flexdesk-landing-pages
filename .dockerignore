@@ -1,0 +1,27 @@
+# Build context for deploy/Dockerfile: only what the theme needs at runtime (plus seed/ for the demo).
+.git
+.github
+.claude
+.lighthouseci
+node_modules
+vendor
+qa
+docs
+gtm
+test-results
+playwright-report
+seed/images/*.jpg
+*.md
+!seed/CREDITS.md
+package.json
+package-lock.json
+composer.json
+composer.lock
+phpcs.xml.dist
+playwright.config.ts
+lighthouserc.cjs
+.env
+.env.*
+scripts/*
+# The Elementor comparison page is built on the demo by this script (docs/runbooks/elementor-variant.md).
+!scripts/elementor-variant.php

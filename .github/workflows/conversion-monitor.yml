@@ -1,0 +1,179 @@
+# Synthetic conversion monitor: runs qa/tracking.spec.ts against the live landing pages of
+# one or more sites on a schedule, and opens (or updates) one GitHub issue per failing site.
+# Runbook: docs/runbooks/conversion-monitor.md
+name: Conversion monitor
+
+on:
+  schedule:
+    - cron: '0 */6 * * *' # every 6 hours (UTC): keeps a private repo inside the free Actions minutes
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: 'Leave empty to use the MONITOR_SITES variable. To override for this run only, paste JSON:[{"name":"acme","base_url":"https://acme.com","lp_paths":["/lp/"]}]'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conversion-monitor
+  cancel-in-progress: false
+
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.cfg.outputs.enabled }}
+      targets: ${{ steps.cfg.outputs.targets }}
+    steps:
+      - id: cfg
+        env:
+          SITES_INPUT: ${{ inputs.sites }}
+          SITES_VAR: ${{ vars.MONITOR_SITES }}
+          # Single-site setup from before MONITOR_SITES; still read when MONITOR_SITES is not set.
+          BASE_URL: ${{ vars.MONITOR_BASE_URL }}
+          LP_PATHS: ${{ vars.MONITOR_LP_PATHS }}
+        run: |
+          sites="${SITES_INPUT:-$SITES_VAR}"
+          if [ -z "$sites" ]; then
+            if [ -z "$BASE_URL" ]; then
+              echo "::notice::Neither MONITOR_SITES nor MONITOR_BASE_URL is set. Skipping."
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # Name the site after its host: https://www.acme.com/ -> www-acme-com
+            sites=$(jq -cn --arg url "$BASE_URL" --argjson lps "${LP_PATHS:-[\"/\"]}" \
+              '[{ name: ($url | ascii_downcase | sub("^https?://"; "") | sub("[/:].*$"; "") | gsub("[^a-z0-9-]"; "-") | .[0:40]),
+                  base_url: $url, lp_paths: $lps }]')
+          fi
+
+          # name: used in labels and artifact names, so a-z 0-9 - only, and unique.
+          echo "$sites" | jq -e '
+            type == "array" and length > 0
+            and all(.[];
+              (.name | type == "string" and test("^[a-z0-9-]{1,40}$"))
+              and (.base_url | type == "string" and test("^https?://"))
+              and (.lp_paths | type == "array" and length > 0 and all(.[]; type == "string" and startswith("/"))))
+            and ([.[].name] | length == (unique | length))' > /dev/null \
+            || { echo "::error::Sites must be a non-empty JSON array of {name, base_url, lp_paths}. name: a-z 0-9 - (max 40), unique. base_url: http(s)://. lp_paths: non-empty, each starts with /."; exit 1; }
+
+          # One matrix row per site x landing page.
+          targets=$(echo "$sites" | jq -c '[.[] | . as $s | .lp_paths[] | { site: $s.name, base_url: ($s.base_url | rtrimstr("/")), lp: . }]')
+          count=$(echo "$targets" | jq 'length')
+          if [ "$count" -gt 256 ]; then
+            echo "::error::$count landing pages; a matrix holds at most 256 jobs."
+            exit 1
+          fi
+          echo "::notice::Landing pages: $count. Sites: $(echo "$sites" | jq 'length')."
+          {
+            echo "enabled=true"
+            echo "targets=$targets"
+          } >> "$GITHUB_OUTPUT"
+
+  monitor:
+    needs: config
+    if: needs.config.outputs.enabled == 'true'
+    name: ${{ matrix.target.site }} ${{ matrix.target.lp }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # one broken LP must not hide the status of the others
+      matrix:
+        target: ${{ fromJSON(needs.config.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run conversion checks
+        env:
+          BASE_URL: ${{ matrix.target.base_url }}
+          LP_PATH: ${{ matrix.target.lp }}
+          BLOCK_VENDOR_TAGS: '1'
+        run: npx playwright test --project=chromium
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.target.site }}-${{ strategy.job-index }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+      # The alert job reads these to group failures by site. One alert job, not one per LP:
+      # two LPs of the same site failing at once would each find no open issue and open two.
+      - name: Record failure for the alert job
+        if: failure()
+        env:
+          SITE: ${{ matrix.target.site }}
+          BASE_URL: ${{ matrix.target.base_url }}
+          LP: ${{ matrix.target.lp }}
+        run: |
+          mkdir -p failure
+          jq -cn --arg site "$SITE" --arg base_url "$BASE_URL" --arg lp "$LP" \
+            '{ site: $site, base_url: $base_url, lp: $lp }' > failure/failure.json
+      - name: Upload failure record
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failure-${{ strategy.job-index }}
+          path: failure/failure.json
+          retention-days: 1
+
+  alert:
+    needs: [config, monitor]
+    if: failure() && needs.config.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Download failure records
+        uses: actions/download-artifact@v4
+        continue-on-error: true # a job that timed out leaves no record; handled below
+        with:
+          pattern: failure-*
+          path: failures
+      - name: Open or update one issue per failing site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create conversion-monitor --color B60205 \
+            --description "Synthetic conversion check failed" 2>/dev/null || true
+
+          shopt -s nullglob
+          records=(failures/*/failure.json)
+          if [ ${#records[@]} -eq 0 ]; then
+            # A monitor job failed without writing a record (timeout, runner error).
+            sites='[{"site":"unknown","base_url":"(see the run)","lps":["(see the run)"]}]'
+          else
+            sites=$(jq -s -c 'group_by(.site) | map({ site: .[0].site, base_url: .[0].base_url, lps: (map(.lp) | unique) })' "${records[@]}")
+          fi
+
+          now=$(date -u '+%Y-%m-%d %H:%M UTC')
+          echo "$sites" | jq -c '.[]' | while read -r s; do
+            site=$(echo "$s" | jq -r .site)
+            base_url=$(echo "$s" | jq -r .base_url)
+            lps=$(echo "$s" | jq -r '.lps[] | "- `" + . + "`"')
+            label="site:$site"
+            gh label create "$label" --color FBCA04 \
+              --description "Conversion monitor: $site" 2>/dev/null || true
+
+            body=$(printf 'Conversion check failed on `%s` at %s.\n\nFailing landing pages:\n%s\n\nRun and Playwright report: %s\nRunbook: docs/runbooks/conversion-monitor.md' \
+              "$base_url" "$now" "$lps" "$RUN_URL")
+
+            existing=$(gh issue list --label conversion-monitor --label "$label" --state open \
+              --json number --jq '.[0].number')
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "$body"
+              echo "::notice::$site: commented on #$existing"
+            else
+              gh issue create --title "Conversion monitor failing: $site" \
+                --label conversion-monitor --label "$label" --body "$body"
+              echo "::notice::$site: opened a new issue"
+            fi
+          done

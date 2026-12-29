@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!--
+  PHPCS for the FlexDesk theme. Runbook: docs/runbooks/phpcs.md
+  Scope: security, i18n and PHP version compatibility. Formatting is NOT enforced:
+  this theme uses spaces and short arrays (not the WordPress tab / array() style),
+  and hundreds of formatting warnings would hide the security ones.
+-->
+<ruleset name="FlexDesk">
+    <file>.</file>
+    <exclude-pattern>/vendor/*</exclude-pattern>
+    <exclude-pattern>/node_modules/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+    <arg name="parallel" value="8"/>
+
+    <!-- PHP compatibility: code must run on style.css "Requires PHP" (8.3) and newer.
+         Upgrading PHP? This reports what breaks or is deprecated on newer versions. -->
+    <config name="testVersion" value="8.3-"/>
+    <rule ref="PHPCompatibilityWP"/>
+
+    <!-- Security: unescaped output, nonces, unsanitized input, unprepared SQL. -->
+    <rule ref="WordPress.Security"/>
+    <rule ref="WordPress.DB.PreparedSQL"/>
+    <rule ref="WordPress.DB.PreparedSQLPlaceholders"/>
+
+    <!-- i18n: every string uses the theme's text domain. -->
+    <rule ref="WordPress.WP.I18n">
+        <properties>
+            <property name="text_domain" type="array">
+                <element value="flexdesk"/>
+            </property>
+        </properties>
+    </rule>
+
+    <!-- WordPress compatibility: no functions removed or deprecated in this minimum WP version. -->
+    <config name="minimum_wp_version" value="6.5"/>
+    <rule ref="WordPress.WP.DeprecatedFunctions"/>
+    <rule ref="WordPress.WP.DeprecatedParameters"/>
+
+    <!-- Bugs, not style: == vs ===, in_array() without strict, debug code left in. -->
+    <rule ref="Universal.Operators.StrictComparisons"/>
+    <rule ref="WordPress.PHP.StrictInArray"/>
+    <rule ref="WordPress.PHP.DevelopmentFunctions"/>
+</ruleset>

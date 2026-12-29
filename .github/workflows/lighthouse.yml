@@ -1,0 +1,55 @@
+# Lighthouse CI: Core Web Vitals + SEO budgets for live landing pages.
+# Weekly, to catch slow creep (new plugin, heavier GTM container, bigger hero image).
+# Runbook: docs/runbooks/lighthouse-ci.md
+name: Lighthouse CI
+
+on:
+  schedule:
+    - cron: '0 14 * * 1' # Monday 14:00 UTC = 06:00/07:00 PT, before the workday
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Override base URL (e.g. https://staging.example.com)'
+        required: false
+      lp_paths:
+        description: 'Override LP paths as a JSON array, e.g. ["/toronto-king-st/"]'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE_URL: ${{ inputs.base_url || vars.MONITOR_BASE_URL }}
+      LP_PATHS: ${{ inputs.lp_paths || vars.MONITOR_LP_PATHS || '["/"]' }}
+    steps:
+      - name: Skip when no public site is configured
+        id: check
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "::notice::MONITOR_BASE_URL is not set. Skipping."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+      - if: steps.check.outputs.enabled == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.check.outputs.enabled == 'true'
+        run: npm ci
+      - if: steps.check.outputs.enabled == 'true'
+        run: npm run qa:perf
+      - name: Upload Lighthouse reports
+        if: always() && steps.check.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/reports/
+          retention-days: 30

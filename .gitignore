@@ -1,0 +1,41 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Dependencies
+node_modules/
+vendor/
+
+# Build output
+dist/
+build/
+
+# Playwright (qa/)
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Claude Code local settings
+.claude/settings.local.json
+qa/screens/
+
+# Lighthouse CI
+.lighthouseci/
+
+# Seed: original photo downloads (multi-MB); only the converted 1600x900 WebP files are committed
+seed/images/*.jpg
+
+# Impeccable decision-page runtime state (not design truth)
