@@ -39,9 +39,9 @@ On the Vancouver page, a Calendly scheduler opens after the form. Its script loa
 
 | Check | Tool | When |
 | --- | --- | --- |
-| Conversion events, double submit, failed submit, layout at 375 / 768 / 1440 px | Playwright ([qa/tracking.spec.ts](qa/tracking.spec.ts)) | Before release, and on a 6-hour schedule against the live site |
+| Conversion events, double submit, failed submit, layout at 375 / 768 / 1440 px | Playwright ([qa/tracking.spec.ts](qa/tracking.spec.ts)) | Before release; on a schedule when a live site is configured |
 | Screenshot regression | Playwright in Docker | Before release |
-| Core Web Vitals and SEO budgets | Lighthouse CI | Weekly |
+| Core Web Vitals and SEO budgets | Lighthouse CI | Weekly when a live site is configured |
 | Security, i18n and PHP 8.3 compatibility | PHPCS | On PHP changes |
 | PHP version, integrity and exposure | [qa/site-health.sh](qa/site-health.sh) | Monthly, run by hand |
 
